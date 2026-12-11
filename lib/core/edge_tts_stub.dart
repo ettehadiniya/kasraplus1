@@ -13,3 +13,7 @@ Future<Uint8List?> synthesizeEdgeTts({
 Future<String?> writeTempMp3(Uint8List bytes, String fileName) async {
   return null;
 }
+
+Future<String?> findOfflineAudioPath(List<String> candidateNames) async {
+  return null;
+}
