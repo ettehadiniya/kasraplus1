@@ -49,7 +49,7 @@ class LeaderboardEntry {
 }
 
 class LeaderboardService {
-  /// آدرس Web App منتشرشده از Google Apps Script را اینجا قرار دهید
+  /// آدرس سرور رتبه‌بندی زنده لیگ هفتگی
   static const String webAppUrl =
       'https://script.google.com/macros/s/AKfycbxOaj1e66eTq3FTAH_qkmHgF8ZGDoU0Jz60HraRLsKRKCOdnVqTmXv_YTI3QfENjYf7/exec';
 
@@ -105,6 +105,7 @@ class LeaderboardService {
     return streakScore + weeklyScore + accuracyScore + contentScore;
   }
 
+  /// ارسال امتیاز و دریافت جدول رده‌بندی از طریق GET (سازگار کامل با ریدایرکت Google Apps Script در اندروید، ویندوز و وب)
   static Future<List<LeaderboardEntry>> submitScoreAndFetchBoard({
     required int points,
     required int streakDays,
@@ -121,31 +122,22 @@ class LeaderboardService {
     final nickname = await getNickname();
 
     try {
-      final response = await http
-          .post(
-            Uri.parse(url),
-            headers: {'Content-Type': 'application/json; charset=utf-8'},
-            body: json.encode({
-              'action': 'submit',
-              'student_id': studentId,
-              'nickname': nickname,
-              'points': points,
-              'streak_days': streakDays,
-              'weekly_percent': weeklyPercent,
-              'accuracy_percent': accuracyPercent,
-              'updated_at': DateTime.now().toIso8601String(),
-              'limit': limit,
-            }),
-          )
-          .timeout(const Duration(seconds: 12));
+      final uri = Uri.parse(url).replace(queryParameters: {
+        'action': 'submit',
+        'student_id': studentId,
+        'nickname': nickname,
+        'points': '$points',
+        'streak_days': '$streakDays',
+        'weekly_percent': weeklyPercent.toStringAsFixed(1),
+        'accuracy_percent': accuracyPercent.toStringAsFixed(1),
+        'updated_at': DateTime.now().toIso8601String(),
+        'limit': '$limit',
+      });
 
-      if (response.statusCode == 200 || response.statusCode == 302) {
-        final location = response.headers['location'];
-        final finalBody = (response.statusCode == 302 && location != null && location.isNotEmpty)
-            ? (await http.get(Uri.parse(location)).timeout(const Duration(seconds: 12))).body
-            : response.body;
+      final response = await http.get(uri).timeout(const Duration(seconds: 15));
 
-        final decoded = json.decode(finalBody) as Map<String, dynamic>;
+      if (response.statusCode == 200) {
+        final decoded = json.decode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
         final rawList = (decoded['leaderboard'] as List<dynamic>? ?? const []);
         final entries = rawList
             .map((e) => LeaderboardEntry.fromJson(Map<String, dynamic>.from(e as Map)))
@@ -170,9 +162,9 @@ class LeaderboardService {
         'action': 'leaderboard',
         'limit': '$limit',
       });
-      final response = await http.get(uri).timeout(const Duration(seconds: 12));
+      final response = await http.get(uri).timeout(const Duration(seconds: 15));
       if (response.statusCode == 200) {
-        final decoded = json.decode(response.body) as Map<String, dynamic>;
+        final decoded = json.decode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
         final rawList = (decoded['leaderboard'] as List<dynamic>? ?? const []);
         final entries = rawList
             .map((e) => LeaderboardEntry.fromJson(Map<String, dynamic>.from(e as Map)))
