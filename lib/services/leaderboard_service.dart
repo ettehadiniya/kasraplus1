@@ -51,7 +51,7 @@ class LeaderboardEntry {
 class LeaderboardService {
   /// آدرس سرور رتبه‌بندی زنده لیگ هفتگی
   static const String webAppUrl =
-      'https://script.google.com/macros/s/AKfycbxOaj1e66eTq3FTAH_qkmHgF8ZGDoU0Jz60HraRLsKRKCOdnVqTmXv_YTI3QfENjYf7/exec';
+      'https://script.google.com/macros/s/AKfycbwjmr27w4ckIGEkshamUlSLSB2yM1HthLZJadigSVkNExVs3rFWa77m4V1t_AuUcx_M/exec';
 
   static const String _prefStudentId = 'kasra_league_student_id_v1';
   static const String _prefNickname = 'kasra_league_nickname_v1';
