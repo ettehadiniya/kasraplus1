@@ -116,7 +116,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
         _loadingQuote = chosenQuote;
       });
     }
-    await _loadAllState();
+    await _loadAllState(minSplash: true);
     _checkCloudInBackground();
     if (mounted && !_countdownPopupShown) {
       _countdownPopupShown = true;
@@ -201,7 +201,10 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
     }
   }
 
-  Future<void> _loadAllState() async {
+  Future<void> _loadAllState({bool minSplash = false}) async {
+    final splashTimer = minSplash
+        ? Future.delayed(const Duration(milliseconds: 2500))
+        : Future.value();
     setState(() => _isLoading = true);
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -239,6 +242,7 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
             .toList();
       }
 
+      await splashTimer;
       if (mounted) {
         setState(() {
           _profile = profile;
