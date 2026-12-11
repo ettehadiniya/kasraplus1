@@ -33,7 +33,7 @@ class CloudService {
   static const String currentAppVersion = '12.0.0';
 
   /// آدرس انتشار مستقیم جدول آنلاین (CSV) برای ارسال آپدیت محتوایی رایگان بدون نیاز به تغییر کد
-  static const String defaultFreeSheetCsvUrl = '';
+  static const String defaultFreeSheetCsvUrl = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vR_7KGHLs0erNTTp1rqBhKMs6V6VuTth6oifRpZ7cKsI_bnsgJIzbRysWpqiI7nytfPaqw3fwJd8kwt/pub?output=csv';
 
   /// آدرس پشتیبان فایل manifest برای اعلان نسخه جدید و محتوای آنلاین
   static const String defaultManifestUrl =
