@@ -51,7 +51,7 @@ class LeaderboardEntry {
 class LeaderboardService {
   /// آدرس Web App منتشرشده از Google Apps Script را اینجا قرار دهید
   static const String webAppUrl =
-      'https://script.google.com/macros/s/AKfycbzVRPW-FmKdGXzYeguQ5VjgoSZKFWvJbiDRpqiY2v-P4dEPbZqP7iy9WUsMUSYMmivq/exec';
+      'https://script.google.com/macros/s/AKfycbxOaj1e66eTq3FTAH_qkmHgF8ZGDoU0Jz60HraRLsKRKCOdnVqTmXv_YTI3QfENjYf7/exec';
 
   static const String _prefStudentId = 'kasra_league_student_id_v1';
   static const String _prefNickname = 'kasra_league_nickname_v1';
