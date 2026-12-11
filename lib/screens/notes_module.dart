@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import '../core/konkor_decryptor.dart';
 import '../core/progress_service.dart';
-import '../core/voice_service.dart';
 import '../models/content_models.dart';
 import '../services/study_planner_service.dart';
 import '../widgets/active_recall_widget.dart';
@@ -33,14 +32,7 @@ class _NotesModuleState extends State<NotesModule> {
     _initData();
   }
 
-  @override
-  void dispose() {
-    VoiceService.stop();
-    super.dispose();
-  }
-
   Future<void> _initData() async {
-    await VoiceService.loadSavedVoice();
     final readSet = await ProgressService.loadReadNotes(widget.notes);
     final diffSet = await StudyPlannerService.loadDifficultNoteCodes();
     String? cachePath;
@@ -167,59 +159,6 @@ class _NotesModuleState extends State<NotesModule> {
 
     return Column(
       children: [
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          decoration: BoxDecoration(
-            color: Theme.of(context).cardColor.withOpacity(0.85),
-            border: Border(bottom: BorderSide(color: const Color(0xFF34D399).withOpacity(0.25))),
-          ),
-          child: ValueListenableBuilder<TtsVoiceGender>(
-            valueListenable: VoiceService.voiceGender,
-            builder: (context, gender, _) {
-              return Row(
-                children: [
-                  const Icon(Icons.record_voice_over_rounded, size: 17, color: Color(0xFF34D399)),
-                  const SizedBox(width: 6),
-                  const Text(
-                    "گوینده صوتی:",
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(width: 8),
-                  ChoiceChip(
-                    visualDensity: VisualDensity.compact,
-                    selected: gender == TtsVoiceGender.female,
-                    selectedColor: const Color(0xFF059669),
-                    label: Text(
-                      "زن (دلارام)",
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.bold,
-                        color: gender == TtsVoiceGender.female ? Colors.white : null,
-                      ),
-                    ),
-                    onSelected: (_) => VoiceService.setVoiceGender(TtsVoiceGender.female),
-                  ),
-                  const SizedBox(width: 6),
-                  ChoiceChip(
-                    visualDensity: VisualDensity.compact,
-                    selected: gender == TtsVoiceGender.male,
-                    selectedColor: const Color(0xFF1E3A8A),
-                    label: Text(
-                      "مرد (فرید)",
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.bold,
-                        color: gender == TtsVoiceGender.male ? Colors.white : null,
-                      ),
-                    ),
-                    onSelected: (_) => VoiceService.setVoiceGender(TtsVoiceGender.male),
-                  ),
-                ],
-              );
-            },
-          ),
-        ),
         if (showBookModFilter)
           Container(
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
@@ -372,51 +311,6 @@ class _NotesModuleState extends State<NotesModule> {
                               runSpacing: 8,
                               alignment: WrapAlignment.end,
                               children: [
-                                ValueListenableBuilder<String?>(
-                                  valueListenable: VoiceService.activeSpeakingId,
-                                  builder: (context, activeId, _) {
-                                    final ttsKey = 'note_${note.code}_${idx}';
-                                    final isSpeakingThis = activeId == ttsKey;
-                                    final speechText = '${note.title}. ${note.content}'.trim();
-                                    return OutlinedButton.icon(
-                                      style: OutlinedButton.styleFrom(
-                                        side: BorderSide(color: isSpeakingThis ? Colors.amber : const Color(0xFF34D399)),
-                                        backgroundColor: isSpeakingThis ? Colors.amber.withOpacity(0.12) : null,
-                                      ),
-                                      onPressed: speechText.isEmpty
-                                          ? null
-                                          : () async {
-                                              final ok = await VoiceService.toggleSpeak(
-                                                itemId: ttsKey,
-                                                text: speechText,
-                                                lang: 'fa',
-                                                noteCode: note.code,
-                                              );
-                                              if (!ok && context.mounted) {
-                                                ScaffoldMessenger.of(context).showSnackBar(
-                                                  const SnackBar(
-                                                    content: Text("فایل صوتی آفلاین این خلاصه هنوز بارگذاری نشده است (بسته صوتی .konkor را از دکمه + وارد کنید)."),
-                                                    duration: Duration(milliseconds: 2400),
-                                                  ),
-                                                );
-                                              }
-                                            },
-                                      icon: Icon(
-                                        isSpeakingThis ? Icons.stop_circle_rounded : Icons.volume_up_rounded,
-                                        size: 16,
-                                        color: isSpeakingThis ? Colors.amber : const Color(0xFF34D399),
-                                      ),
-                                      label: Text(
-                                        isSpeakingThis ? "توقف خوانش" : "خوانش صوتی",
-                                        style: TextStyle(
-                                          fontSize: 11.5,
-                                          color: isSpeakingThis ? Colors.amber : const Color(0xFF34D399),
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                    );
-                                  },
-                                ),
                                 OutlinedButton.icon(
                                   style: OutlinedButton.styleFrom(
                                     side: const BorderSide(color: Color(0xFF38BDF8)),
