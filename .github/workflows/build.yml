@@ -1,0 +1,510 @@
+name: Build KASRA PLUS (kasraplus1)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: flutter-actions/setup-flutter@v4
+        with:
+          channel: 'stable'
+
+      - name: Create and Configure Android Project
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          SRC_DIR=$(dirname $(find . -name "pubspec.yaml" | head -n 1))
+          flutter create --org com.kasra.konkur --project-name kasra_pe_konkur /tmp/app_android
+          rm -rf /tmp/app_android/lib
+          cp -r "$SRC_DIR/lib" /tmp/app_android/
+          mkdir -p /tmp/app_android/assets/data /tmp/app_android/assets/branding
+          if [ -d "$SRC_DIR/assets" ]; then cp -r "$SRC_DIR/assets/"* /tmp/app_android/assets/; fi
+          cp "$SRC_DIR/pubspec.yaml" /tmp/app_android/
+
+          for d in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
+            if [ -f "$SRC_DIR/assets/branding/android/$d/ic_launcher.png" ]; then
+              mkdir -p "/tmp/app_android/android/app/src/main/res/$d"
+              cp -f "$SRC_DIR/assets/branding/android/$d/ic_launcher.png" "/tmp/app_android/android/app/src/main/res/$d/ic_launcher.png"
+            fi
+          done
+
+          python3 - << 'PYANDROID'
+          import os, glob
+
+          xml_dir = "/tmp/app_android/android/app/src/main/res/xml"
+          os.makedirs(xml_dir, exist_ok=True)
+          with open(os.path.join(xml_dir, "file_paths.xml"), "w", encoding="utf-8") as f:
+              f.write(
+                  '<?xml version="1.0" encoding="utf-8"?>\n'
+                  '<paths>\n'
+                  '    <cache-path name="cache" path="." />\n'
+                  '    <external-cache-path name="ext_cache" path="." />\n'
+                  '    <files-path name="files" path="." />\n'
+                  '</paths>\n'
+              )
+
+          manifest_path = "/tmp/app_android/android/app/src/main/AndroidManifest.xml"
+          if os.path.exists(manifest_path):
+              txt = open(manifest_path, "r", encoding="utf-8").read()
+              txt = txt.replace('android:label="kasra_pe_konkur"', 'android:label="KASRA PLUS"')
+              if "android.permission.INTERNET" not in txt:
+                  txt = txt.replace("<application", '    <uses-permission android:name="android.permission.INTERNET"/>\n    <application', 1)
+              if "android.permission.REQUEST_INSTALL_PACKAGES" not in txt:
+                  txt = txt.replace("<application", '    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>\n    <application', 1)
+              if "androidx.core.content.FileProvider" not in txt:
+                  provider = (
+                      '        <provider\n'
+                      '            android:name="androidx.core.content.FileProvider"\n'
+                      '            android:authorities="${applicationId}.fileprovider"\n'
+                      '            android:exported="false"\n'
+                      '            android:grantUriPermissions="true">\n'
+                      '            <meta-data\n'
+                      '                android:name="android.support.FILE_PROVIDER_PATHS"\n'
+                      '                android:resource="@xml/file_paths" />\n'
+                      '        </provider>\n'
+                      '    </application>'
+                  )
+                  txt = txt.replace("</application>", provider, 1)
+              open(manifest_path, "w", encoding="utf-8").write(txt)
+
+          kt_files = glob.glob("/tmp/app_android/android/**/MainActivity.kt", recursive=True)
+          if kt_files:
+              main_kt = kt_files[0]
+              pkg_line = open(main_kt, "r", encoding="utf-8").readline().strip()
+              kt_code = f'''{pkg_line}
+
+          import android.content.Intent
+          import android.os.Bundle
+          import android.view.WindowManager
+          import androidx.core.content.FileProvider
+          import io.flutter.embedding.android.FlutterActivity
+          import io.flutter.embedding.engine.FlutterEngine
+          import io.flutter.plugin.common.MethodChannel
+          import java.io.File
+
+          class MainActivity: FlutterActivity() {{
+              override fun onCreate(savedInstanceState: Bundle?) {{
+                  super.onCreate(savedInstanceState)
+                  window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+              }}
+
+              override fun configureFlutterEngine(flutterEngine: FlutterEngine) {{
+                  super.configureFlutterEngine(flutterEngine)
+                  MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "kasra_updater").setMethodCallHandler {{ call, result ->
+                      if (call.method == "installApk") {{
+                          val path = call.argument<String>("path")
+                          if (path.isNullOrEmpty()) {{
+                              result.error("NO_PATH", "APK path is empty", null)
+                              return@setMethodCallHandler
+                          }}
+                          try {{
+                              val file = File(path)
+                              val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+                              val intent = Intent(Intent.ACTION_VIEW).apply {{
+                                  setDataAndType(uri, "application/vnd.android.package-archive")
+                                  addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                  addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                              }}
+                              startActivity(intent)
+                              result.success(true)
+                          }} catch (e: Exception) {{
+                              result.error("INSTALL_ERR", e.message, null)
+                          }}
+                      }} else {{
+                          result.notImplemented()
+                      }}
+                  }}
+              }}
+          }}
+          '''
+              lines = [l[10:] if l.startswith("          ") else l for l in kt_code.splitlines()]
+              open(main_kt, "w", encoding="utf-8").write("\n".join(lines) + "\n")
+          PYANDROID
+
+          for gradle_file in /tmp/app_android/android/app/build.gradle.kts /tmp/app_android/android/app/build.gradle; do
+            if [ -f "$gradle_file" ]; then
+              sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 23/g' "$gradle_file"
+              sed -i 's/minSdkVersion flutter.minSdkVersion/minSdkVersion 23/g' "$gradle_file"
+              sed -i 's/compileSdk = flutter.compileSdkVersion/compileSdk = 36/g' "$gradle_file"
+              sed -i 's/compileSdkVersion flutter.compileSdkVersion/compileSdkVersion 36/g' "$gradle_file"
+            fi
+          done
+
+          # امضای دیجیتال ثابت برای امکان آپدیت مستقیم روی نسخه قبلی (با حفظ کامل محتوا و لایسنس‌ها)
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > /tmp/app_android/android/app/kasra-release.jks
+            export KS_PASS=$(printf '%s' "$KEYSTORE_PASSWORD" | tr -d '\r\n')
+            export KS_ALIAS=$(printf '%s' "$KEY_ALIAS" | tr -d '\r\n')
+            RAW_KEY_PASS=$(printf '%s' "$KEY_PASSWORD" | tr -d '\r\n')
+            export KS_KEY_PASS="${RAW_KEY_PASS:-$KS_PASS}"
+            KS_SRC="GitHub Secrets"
+          else
+            printf '%s' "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" | base64 --decode > /tmp/app_android/android/app/kasra-release.jks
+            export KS_PASS="KasraKonkur2026!"
+            export KS_ALIAS="kasra_key"
+            export KS_KEY_PASS="KasraKonkur2026!"
+            KS_SRC="Built-in Keystore"
+          fi
+
+          # بررسی فوری سلامت فایل کلید، رمز و نام مستعار (پیش از شروع بیلد طولانی)
+          if ! keytool -list -keystore /tmp/app_android/android/app/kasra-release.jks -storepass "$KS_PASS" >/dev/null 2>&1; then
+            TRIM_PASS=$(printf '%s' "$KS_PASS" | xargs)
+            if [ -n "$TRIM_PASS" ] && keytool -list -keystore /tmp/app_android/android/app/kasra-release.jks -storepass "$TRIM_PASS" >/dev/null 2>&1; then
+              export KS_PASS="$TRIM_PASS"
+              export KS_KEY_PASS=$(printf '%s' "$KS_KEY_PASS" | xargs)
+            else
+              echo "ERROR: Keystore verification failed ($KS_SRC)."
+              echo "Check KEYSTORE_BASE64 and KEYSTORE_PASSWORD in GitHub Secrets (size: $(wc -c < /tmp/app_android/android/app/kasra-release.jks) bytes)."
+              exit 1
+            fi
+          fi
+
+          if ! keytool -list -keystore /tmp/app_android/android/app/kasra-release.jks -storepass "$KS_PASS" -alias "$KS_ALIAS" >/dev/null 2>&1; then
+            TRIM_ALIAS=$(printf '%s' "$KS_ALIAS" | xargs)
+            if [ -n "$TRIM_ALIAS" ] && keytool -list -keystore /tmp/app_android/android/app/kasra-release.jks -storepass "$KS_PASS" -alias "$TRIM_ALIAS" >/dev/null 2>&1; then
+              export KS_ALIAS="$TRIM_ALIAS"
+            else
+              echo "ERROR: Keystore password is valid ($KS_SRC), but KEY_ALIAS was not found in the keystore."
+              exit 1
+            fi
+          fi
+          echo "Keystore verified successfully ($KS_SRC)."
+
+          # تزریق امن پیکربندی امضای ثابت در build.gradle.kts و build.gradle
+          python3 - << 'PYEOF'
+          import os
+
+          ks_pass = os.environ["KS_PASS"]
+          ks_alias = os.environ["KS_ALIAS"]
+          ks_key_pass = os.environ["KS_KEY_PASS"]
+
+          def esc(s):
+              return s.replace("\\", "\\\\").replace('"', '\\"').replace("$", "\\$")
+
+          kts_path = "/tmp/app_android/android/app/build.gradle.kts"
+          if os.path.exists(kts_path):
+              txt = open(kts_path, "r", encoding="utf-8").read()
+              sign_block = (
+                  '    signingConfigs {\n'
+                  '        create("release") {\n'
+                  '            storeFile = file("kasra-release.jks")\n'
+                  f'            storePassword = "{esc(ks_pass)}"\n'
+                  f'            keyAlias = "{esc(ks_alias)}"\n'
+                  f'            keyPassword = "{esc(ks_key_pass)}"\n'
+                  '        }\n'
+                  '    }\n'
+                  '    buildTypes {'
+              )
+              txt = txt.replace("buildTypes {", sign_block, 1)
+              txt = txt.replace('signingConfig = signingConfigs.getByName("debug")', 'signingConfig = signingConfigs.getByName("release")')
+              open(kts_path, "w", encoding="utf-8").write(txt)
+
+          g_path = "/tmp/app_android/android/app/build.gradle"
+          if os.path.exists(g_path):
+              txt = open(g_path, "r", encoding="utf-8").read()
+              sign_block = (
+                  '    signingConfigs {\n'
+                  '        release {\n'
+                  '            storeFile file("kasra-release.jks")\n'
+                  f'            storePassword "{esc(ks_pass)}"\n'
+                  f'            keyAlias "{esc(ks_alias)}"\n'
+                  f'            keyPassword "{esc(ks_key_pass)}"\n'
+                  '        }\n'
+                  '    }\n'
+                  '    buildTypes {'
+              )
+              txt = txt.replace("buildTypes {", sign_block, 1)
+              txt = txt.replace("signingConfig signingConfigs.debug", "signingConfig signingConfigs.release")
+              open(g_path, "w", encoding="utf-8").write(txt)
+          PYEOF
+
+          python3 - << 'PYEOF'
+          import os
+
+          gradle_props = "/tmp/app_android/android/gradle.properties"
+          props_lines = []
+          if os.path.exists(gradle_props):
+              props_lines = [
+                  line for line in open(gradle_props, "r", encoding="utf-8").read().splitlines()
+                  if not line.startswith("kotlin.incremental")
+              ]
+          props_lines.extend([
+              "kotlin.incremental=false",
+              "kotlin.incremental.java=false",
+              "kotlin.compiler.execution.strategy=in-process"
+          ])
+          open(gradle_props, "w", encoding="utf-8").write("\n".join(props_lines) + "\n")
+          PYEOF
+
+          cd /tmp/app_android
+          flutter pub get
+
+          PUB_DIR="${PUB_CACHE:-$HOME/.pub-cache}"
+          find "$PUB_DIR" -path "*file_picker*" -name "build.gradle*" -exec sed -i -E 's/compileSdkVersion[[:space:]]+[0-9]+/compileSdkVersion 36/g; s/compileSdk[[:space:]]+[0-9]+/compileSdk 36/g; s/compileSdk[[:space:]]*=[[:space:]]*[0-9]+/compileSdk = 36/g' {} +
+
+      - name: Build Release APK
+        run: |
+          cd /tmp/app_android
+          flutter build apk --release --no-tree-shake-icons --build-number=$((100 + GITHUB_RUN_NUMBER)) -Pkotlin.incremental=false
+          cp build/app/outputs/flutter-apk/app-release.apk /tmp/KASRA_PLUS_v12_Android.apk
+
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: 1-Android-App-APK-v12
+          path: /tmp/KASRA_PLUS_v12_Android.apk
+
+  build-windows-10-11-exe:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter SDK (Windows)
+        uses: flutter-actions/setup-flutter@v4
+        with:
+          channel: 'stable'
+
+      - name: Enable Windows Desktop & Precache
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          flutter --version
+          flutter config --enable-windows-desktop
+          flutter precache --windows
+
+      - name: Create and Configure Windows Project
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $pubspec = Get-ChildItem -Path $env:GITHUB_WORKSPACE -Recurse -Filter "pubspec.yaml" | Select-Object -First 1
+          $srcDir = $pubspec.DirectoryName
+          if (Test-Path "C:\app_win") { Remove-Item -Recurse -Force "C:\app_win" }
+          flutter create --org com.kasra.konkur --project-name kasra_pe_konkur --platforms=windows C:\app_win
+          if ($LASTEXITCODE -ne 0) {
+            throw "flutter create windows failed with exit code $LASTEXITCODE"
+          }
+          if (-not (Test-Path "C:\app_win\windows\CMakeLists.txt")) {
+            throw "Windows platform files were not generated in C:\app_win\windows"
+          }
+          if (Test-Path "C:\app_win\lib") { Remove-Item -Recurse -Force "C:\app_win\lib" }
+          Copy-Item -Recurse -Force "$srcDir\lib" "C:\app_win\"
+          New-Item -ItemType Directory -Force -Path "C:\app_win\assets\data" | Out-Null
+          New-Item -ItemType Directory -Force -Path "C:\app_win\assets\branding" | Out-Null
+          if (Test-Path "$srcDir\assets") { Copy-Item -Recurse -Force "$srcDir\assets\*" "C:\app_win\assets\" }
+          Copy-Item -Force "$srcDir\pubspec.yaml" "C:\app_win\"
+          if ((Test-Path "$srcDir\assets\branding\app_icon.ico") -and (Test-Path "C:\app_win\windows\runner\resources")) {
+            Copy-Item -Force "$srcDir\assets\branding\app_icon.ico" "C:\app_win\windows\runner\resources\app_icon.ico"
+          }
+          Set-Location "C:\app_win"
+          flutter pub get
+          if ($LASTEXITCODE -ne 0) {
+            throw "flutter pub get failed with exit code $LASTEXITCODE"
+          }
+
+      - name: Build Single Windows 10/11 Setup EXE
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          Set-Location "C:\app_win"
+          flutter build windows --release
+          if ($LASTEXITCODE -ne 0) {
+            throw "flutter build windows --release failed with exit code $LASTEXITCODE"
+          }
+          $releaseDir = "C:\app_win\build\windows\x64\runner\Release"
+          if (-not (Test-Path $releaseDir)) {
+            Get-ChildItem -Path "C:\app_win\build" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 30 FullName
+            throw "Release directory not found: $releaseDir"
+          }
+          Copy-Item "C:\Windows\System32\vcruntime140*.dll" $releaseDir -Force -ErrorAction SilentlyContinue
+          Copy-Item "C:\Windows\System32\msvcp140*.dll" $releaseDir -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force -Path C:\installer_win10 | Out-Null
+
+          $iconPath10 = "C:\app_win\windows\runner\resources\app_icon.ico"
+          $hasIcon10 = Test-Path $iconPath10 -PathType Leaf
+          Set-Content -Path "C:\setup_win10.iss" -Encoding utf8 -Value "[Setup]"
+          Add-Content -Path "C:\setup_win10.iss" -Value "AppId={{8F9B3A12-4C5E-4D6A-9B7C-1E2F3A4B5C6D}}"
+          Add-Content -Path "C:\setup_win10.iss" -Value "AppName=KASRA PLUS"
+          Add-Content -Path "C:\setup_win10.iss" -Value "CloseApplications=yes"
+          Add-Content -Path "C:\setup_win10.iss" -Value "UsePreviousAppDir=yes"
+          Add-Content -Path "C:\setup_win10.iss" -Value "AppVersion=12.0.0"
+          Add-Content -Path "C:\setup_win10.iss" -Value "DefaultDirName={autopf}\KasraPEKonkur"
+          Add-Content -Path "C:\setup_win10.iss" -Value "OutputDir=C:\installer_win10"
+          Add-Content -Path "C:\setup_win10.iss" -Value "OutputBaseFilename=KASRA_PLUS_v12_Win10_11_Setup"
+          if ($hasIcon10) {
+            Add-Content -Path "C:\setup_win10.iss" -Value "SetupIconFile=$iconPath10"
+          }
+          Add-Content -Path "C:\setup_win10.iss" -Value "Compression=lzma2"
+          Add-Content -Path "C:\setup_win10.iss" -Value "SolidCompression=yes"
+          Add-Content -Path "C:\setup_win10.iss" -Value "PrivilegesRequired=lowest"
+          Add-Content -Path "C:\setup_win10.iss" -Value "[Files]"
+          Add-Content -Path "C:\setup_win10.iss" -Value "Source: `"$releaseDir\*`"; DestDir: `"{app}`"; Flags: ignoreversion recursesubdirs createallsubdirs"
+          Add-Content -Path "C:\setup_win10.iss" -Value "[Icons]"
+          Add-Content -Path "C:\setup_win10.iss" -Value 'Name: "{autodesktop}\KASRA PLUS"; Filename: "{app}\kasra_pe_konkur.exe"; IconFilename: "{app}\kasra_pe_konkur.exe"'
+          Add-Content -Path "C:\setup_win10.iss" -Value "[Run]"
+          Add-Content -Path "C:\setup_win10.iss" -Value 'Filename: "{app}\kasra_pe_konkur.exe"; Description: "Launch App"; Flags: nowait postinstall skipifsilent'
+
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "C:\setup_win10.iss"
+          if ($LASTEXITCODE -ne 0) {
+            throw "Inno Setup failed with exit code $LASTEXITCODE"
+          }
+
+      - name: Upload Windows 10/11 Single Setup EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: 2-Windows-10-11-Setup-EXE-v12
+          path: C:\installer_win10\KASRA_PLUS_v12_Win10_11_Setup.exe
+
+  build-windows-7-exe:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter SDK (Windows)
+        uses: flutter-actions/setup-flutter@v4
+        with:
+          channel: 'stable'
+
+      - name: Enable Web & Precache
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          flutter --version
+          flutter config --enable-web
+          flutter precache --web
+
+      - name: Build Single Windows 7 Compatible Setup EXE
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $pubspec = Get-ChildItem -Path $env:GITHUB_WORKSPACE -Recurse -Filter "pubspec.yaml" | Select-Object -First 1
+          $srcDir = $pubspec.DirectoryName
+          if (Test-Path "C:\app_win7") { Remove-Item -Recurse -Force "C:\app_win7" }
+          flutter create --org com.kasra.konkur --project-name kasra_pe_konkur --platforms=web C:\app_win7
+          if ($LASTEXITCODE -ne 0) {
+            throw "flutter create web failed with exit code $LASTEXITCODE"
+          }
+          if (-not (Test-Path "C:\app_win7\web\index.html")) {
+            throw "Web platform files were not generated in C:\app_win7\web"
+          }
+          if (Test-Path "C:\app_win7\lib") { Remove-Item -Recurse -Force "C:\app_win7\lib" }
+          Copy-Item -Recurse -Force "$srcDir\lib" "C:\app_win7\"
+          New-Item -ItemType Directory -Force -Path "C:\app_win7\assets\data" | Out-Null
+          New-Item -ItemType Directory -Force -Path "C:\app_win7\assets\branding" | Out-Null
+          if (Test-Path "$srcDir\assets") { Copy-Item -Recurse -Force "$srcDir\assets\*" "C:\app_win7\assets\" }
+          Copy-Item -Force "$srcDir\pubspec.yaml" "C:\app_win7\"
+          Set-Location "C:\app_win7"
+          flutter pub get
+          if ($LASTEXITCODE -ne 0) {
+            throw "flutter pub get failed with exit code $LASTEXITCODE"
+          }
+          flutter build web --release --no-tree-shake-icons
+          if ($LASTEXITCODE -ne 0) {
+            throw "flutter build web --release failed with exit code $LASTEXITCODE"
+          }
+
+          $webDir = "C:\app_win7\build\web"
+          if (-not (Test-Path $webDir)) {
+            throw "Web build directory not found: $webDir"
+          }
+          if (Test-Path "$srcDir\assets\branding\app_icon.ico") {
+            Copy-Item -Force "$srcDir\assets\branding\app_icon.ico" "$webDir\app_icon.ico"
+          }
+
+          $ps1 = @(
+            '$root = (Get-Location).Path',
+            '$listener = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, 8765)',
+            'try { $listener.Start() } catch { exit }',
+            '$mime = @{".html"="text/html; charset=utf-8";".js"="application/javascript; charset=utf-8";".json"="application/json; charset=utf-8";".css"="text/css; charset=utf-8";".png"="image/png";".jpg"="image/jpeg";".svg"="image/svg+xml";".wasm"="application/wasm";".ttf"="font/ttf";".otf"="font/otf";".konkor"="application/octet-stream"}',
+            'while ($true) {',
+            '  $client = $listener.AcceptTcpClient()',
+            '  try {',
+            '    $stream = $client.GetStream()',
+            '    $reader = New-Object System.IO.StreamReader($stream)',
+            '    $req = $reader.ReadLine()',
+            '    if ($req -and $req -match "GET\s+([^\s?]+)") {',
+            '      $rel = [System.Uri]::UnescapeDataString($matches[1].TrimStart("/"))',
+            '      if ([string]::IsNullOrEmpty($rel)) { $rel = "index.html" }',
+            '      $filePath = Join-Path $root ($rel -replace "/", "\")',
+            '      if (Test-Path $filePath -PathType Leaf) {',
+            '        $bytes = [System.IO.File]::ReadAllBytes($filePath)',
+            '        $ext = [System.IO.Path]::GetExtension($filePath).ToLower()',
+            '        $ct = if ($mime.ContainsKey($ext)) { $mime[$ext] } else { "application/octet-stream" }',
+            '        $hdr = "HTTP/1.1 200 OK`r`nContent-Type: $ct`r`nContent-Length: $($bytes.Length)`r`nConnection: close`r`n`r`n"',
+            '        $hBytes = [System.Text.Encoding]::ASCII.GetBytes($hdr)',
+            '        $stream.Write($hBytes, 0, $hBytes.Length)',
+            '        $stream.Write($bytes, 0, $bytes.Length)',
+            '        $stream.Flush()',
+            '      } else {',
+            '        $hdr = "HTTP/1.1 404 Not Found`r`nContent-Length: 0`r`nConnection: close`r`n`r`n"',
+            '        $hBytes = [System.Text.Encoding]::ASCII.GetBytes($hdr)',
+            '        $stream.Write($hBytes, 0, $hBytes.Length)',
+            '        $stream.Flush()',
+            '      }',
+            '    }',
+            '  } catch {} finally { $client.Close() }',
+            '}'
+          )
+          $ps1 | Out-File -FilePath "$webDir\server.ps1" -Encoding utf8
+
+          $bat = @(
+            '@echo off',
+            'cd /d "%~dp0"',
+            'start "" "http://127.0.0.1:8765/index.html"',
+            'powershell -WindowStyle Minimized -NoProfile -ExecutionPolicy Bypass -File "server.ps1"'
+          )
+          $bat | Out-File -FilePath "$webDir\Start_Kasra_Konkur.bat" -Encoding ascii
+
+          New-Item -ItemType Directory -Force -Path C:\installer_win7 | Out-Null
+          $iconPath7 = "$webDir\app_icon.ico"
+          $hasIcon7 = Test-Path $iconPath7 -PathType Leaf
+          Set-Content -Path "C:\setup_win7.iss" -Encoding utf8 -Value "[Setup]"
+          Add-Content -Path "C:\setup_win7.iss" -Value "AppId={{9A1C4B23-5D6F-4E7B-8C9D-2F3A4B5C6D7E}}"
+          Add-Content -Path "C:\setup_win7.iss" -Value "AppName=KASRA PLUS (Win7)"
+          Add-Content -Path "C:\setup_win7.iss" -Value "CloseApplications=yes"
+          Add-Content -Path "C:\setup_win7.iss" -Value "UsePreviousAppDir=yes"
+          Add-Content -Path "C:\setup_win7.iss" -Value "AppVersion=12.0.0"
+          Add-Content -Path "C:\setup_win7.iss" -Value "DefaultDirName={autopf}\KasraPEKonkurWin7"
+          Add-Content -Path "C:\setup_win7.iss" -Value "OutputDir=C:\installer_win7"
+          Add-Content -Path "C:\setup_win7.iss" -Value "OutputBaseFilename=KASRA_PLUS_v12_Win7_Setup"
+          if ($hasIcon7) {
+            Add-Content -Path "C:\setup_win7.iss" -Value "SetupIconFile=$iconPath7"
+          }
+          Add-Content -Path "C:\setup_win7.iss" -Value "Compression=lzma2"
+          Add-Content -Path "C:\setup_win7.iss" -Value "SolidCompression=yes"
+          Add-Content -Path "C:\setup_win7.iss" -Value "PrivilegesRequired=lowest"
+          Add-Content -Path "C:\setup_win7.iss" -Value "[Files]"
+          Add-Content -Path "C:\setup_win7.iss" -Value "Source: `"$webDir\*`"; DestDir: `"{app}`"; Flags: ignoreversion recursesubdirs createallsubdirs"
+          Add-Content -Path "C:\setup_win7.iss" -Value "[Icons]"
+          if ($hasIcon7) { Add-Content -Path "C:\setup_win7.iss" -Value 'Name: "{autodesktop}\KASRA PLUS"; Filename: "{app}\Start_Kasra_Konkur.bat"; IconFilename: "{app}\app_icon.ico"' } else { Add-Content -Path "C:\setup_win7.iss" -Value 'Name: "{autodesktop}\KASRA PLUS"; Filename: "{app}\Start_Kasra_Konkur.bat"' }
+          Add-Content -Path "C:\setup_win7.iss" -Value "[Run]"
+          Add-Content -Path "C:\setup_win7.iss" -Value 'Filename: "{app}\Start_Kasra_Konkur.bat"; Description: "Launch App"; Flags: nowait postinstall skipifsilent shellexec'
+
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "C:\setup_win7.iss"
+          if ($LASTEXITCODE -ne 0) {
+            throw "Inno Setup Win7 failed with exit code $LASTEXITCODE"
+          }
+
+      - name: Upload Windows 7 Single Setup EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: 3-Windows-7-Setup-EXE-v12
+          path: C:\installer_win7\KASRA_PLUS_v12_Win7_Setup.exe
