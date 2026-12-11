@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'edge_tts_stub.dart' if (dart.library.io) 'edge_tts_io.dart' as edge_tts;
+import 'konkor_decryptor.dart';
 
 enum TtsVoiceGender { female, male }
 
@@ -187,10 +188,54 @@ class VoiceService {
   }
 
   /// پخش صوتی متن فارسی یا انگلیسی؛ در صورت لمس مجدد همان آیتم، پخش متوقف می‌شود
+  static String _safeNoteCode(String code) {
+    return code.trim().replaceAll(RegExp(r'[\\/:*?"<>|\s]+'), '_');
+  }
+
+  static List<String> _offlineAudioCandidates(String noteCode, TtsVoiceGender gender) {
+    final sc = _safeNoteCode(noteCode);
+    if (sc.isEmpty) return const [];
+    final primary = gender == TtsVoiceGender.male ? 'male' : 'female';
+    final secondary = gender == TtsVoiceGender.male ? 'female' : 'male';
+    return [
+      'tts_note_${sc}_$primary.mp3',
+      'tts_note_$sc.mp3',
+      'tts_note_${sc}_$secondary.mp3',
+      '$sc.mp3',
+    ];
+  }
+
+  static Future<bool> _tryPlayOfflineNoteAudio(String noteCode, String itemId) async {
+    final candidates = _offlineAudioCandidates(noteCode, voiceGender.value);
+    if (candidates.isEmpty) return false;
+
+    for (final name in candidates) {
+      final memBytes = KonkorDecryptor.memoryMediaBytes[name];
+      if (memBytes != null && memBytes.length > 100) {
+        if (_stopRequested || activeSpeakingId.value != itemId) return false;
+        final ok = await _playBytes(memBytes, timeoutSeconds: 300);
+        if (ok) return true;
+      }
+    }
+
+    if (!kIsWeb) {
+      final localPath = await edge_tts.findOfflineAudioPath(candidates);
+      if (localPath != null) {
+        if (_stopRequested || activeSpeakingId.value != itemId) return false;
+        try {
+          await _playAndWait(DeviceFileSource(localPath), timeoutSeconds: 300);
+          return true;
+        } catch (_) {}
+      }
+    }
+    return false;
+  }
+
   static Future<bool> toggleSpeak({
     required String itemId,
     required String text,
     String lang = 'fa',
+    String? noteCode,
   }) async {
     if (activeSpeakingId.value == itemId) {
       await stop();
@@ -211,6 +256,17 @@ class VoiceService {
     bool playedAnyChunk = false;
 
     try {
+      // اولویت صفر (۱۰۰٪ آفلاین و بدون نیاز به اینترنت): پخش فایل MP3 بسته صوتی (.konkor)
+      if (noteCode != null && noteCode.trim().isNotEmpty) {
+        final offlineOk = await _tryPlayOfflineNoteAudio(noteCode, itemId);
+        if (offlineOk) {
+          if (activeSpeakingId.value == itemId) {
+            activeSpeakingId.value = null;
+          }
+          return true;
+        }
+      }
+
       // اولویت اول: Microsoft Edge Neural TTS (صدای طبیعی دلارام / فرید)
       if (!kIsWeb) {
         final neuralChunks = _splitIntoChunks(clean, maxLen: 600);
