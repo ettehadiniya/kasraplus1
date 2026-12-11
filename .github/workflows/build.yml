@@ -277,10 +277,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Flutter SDK (Windows)
-        uses: subosito/flutter-action@v2
-        with:
-          channel: 'stable'
+      - name: Setup Flutter SDK (Windows via Git)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          if (Test-Path "C:\flutter") { Remove-Item -Recurse -Force "C:\flutter" }
+          git clone https://github.com/flutter/flutter.git -b stable --depth 1 C:\flutter
+          Add-Content -Path $env:GITHUB_PATH -Value "C:\flutter\bin"
 
       - name: Enable Windows Desktop & Precache
         shell: pwsh
@@ -378,10 +381,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Flutter SDK (Windows)
-        uses: subosito/flutter-action@v2
-        with:
-          channel: 'stable'
+      - name: Setup Flutter SDK (Windows via Git)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          if (Test-Path "C:\flutter") { Remove-Item -Recurse -Force "C:\flutter" }
+          git clone https://github.com/flutter/flutter.git -b stable --depth 1 C:\flutter
+          Add-Content -Path $env:GITHUB_PATH -Value "C:\flutter\bin"
 
       - name: Enable Web & Precache
         shell: pwsh
