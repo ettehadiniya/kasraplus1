@@ -7,7 +7,9 @@ import 'package:crypto/crypto.dart';
 import 'package:path_provider/path_provider.dart';
 
 const String _trustedClientToken = '6A5AA1D4EAFF4E9FB37E23D68491D6F4';
-const String _secMsGecVersion = '1-130.0.2849.68';
+const String _secMsGecVersion = '1-143.0.3650.75';
+
+String? lastEdgeTtsError;
 
 String _generateSecMsGec() {
   final unixSeconds = DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000;
@@ -18,13 +20,14 @@ String _generateSecMsGec() {
   return sha256.convert(utf8.encode(strToHash)).toString().toUpperCase();
 }
 
-String _randomHex32() {
+String _randomHex32({bool upper = false}) {
   final rnd = Random.secure();
   final buf = StringBuffer();
   for (int i = 0; i < 32; i++) {
     buf.write(rnd.nextInt(16).toRadixString(16));
   }
-  return buf.toString();
+  final res = buf.toString();
+  return upper ? res.toUpperCase() : res;
 }
 
 String _escapeXml(String input) {
@@ -43,10 +46,12 @@ Future<Uint8List?> synthesizeEdgeTts({
   required String xmlLang,
   String rate = '+0%',
 }) async {
+  lastEdgeTtsError = null;
   WebSocket? ws;
   try {
     final connId = _randomHex32();
     final reqId = _randomHex32();
+    final muid = _randomHex32(upper: true);
     final gec = _generateSecMsGec();
     final url =
         'wss://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1'
@@ -62,11 +67,12 @@ Future<Uint8List?> synthesizeEdgeTts({
         'Cache-Control': 'no-cache',
         'Origin': 'chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold',
         'User-Agent':
-            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0',
-        'Accept-Encoding': 'gzip, deflate, br',
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0',
+        'Accept-Encoding': 'gzip, deflate, br, zstd',
         'Accept-Language': 'en-US,en;q=0.9',
+        'Cookie': 'muid=$muid;',
       },
-    ).timeout(const Duration(seconds: 10));
+    ).timeout(const Duration(seconds: 12));
 
     final timestamp = DateTime.now().toUtc().toIso8601String();
     final configMsg =
@@ -118,7 +124,8 @@ Future<Uint8List?> synthesizeEdgeTts({
           }
         }
       },
-      onError: (_) {
+      onError: (e) {
+        lastEdgeTtsError = 'WS stream error: $e';
         if (!completer.isCompleted) completer.complete(null);
       },
       onDone: () {
@@ -131,12 +138,19 @@ Future<Uint8List?> synthesizeEdgeTts({
     );
 
     final result = await completer.future.timeout(
-      const Duration(seconds: 20),
-      onTimeout: () => null,
+      const Duration(seconds: 22),
+      onTimeout: () {
+        lastEdgeTtsError = 'Timeout waiting for audio';
+        return null;
+      },
     );
     await ws.close();
+    if (result == null || result.isEmpty) {
+      lastEdgeTtsError ??= 'Empty audio response';
+    }
     return result;
-  } catch (_) {
+  } catch (e) {
+    lastEdgeTtsError = '$e';
     try {
       await ws?.close();
     } catch (_) {}
@@ -147,7 +161,7 @@ Future<Uint8List?> synthesizeEdgeTts({
 Future<String?> writeTempMp3(Uint8List bytes, String fileName) async {
   try {
     final dir = await getTemporaryDirectory();
-    final file = File('${dir.path}/$fileName');
+    final file = File('${dir.path}${Platform.pathSeparator}$fileName');
     await file.writeAsBytes(bytes, flush: true);
     return file.path;
   } catch (_) {
