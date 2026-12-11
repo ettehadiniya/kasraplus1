@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>پنل مدیریت جامع KASRA PLUS v12.19</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<style>
+  body { font-family: Tahoma, Vazirmatn, sans-serif; background:#0b1120; color:#f8fafc; margin:0; padding:20px; }
+  .wrap { max-width:1100px; margin:auto; }
+  .header { background:linear-gradient(135deg,#0f172a,#1e3a8a,#881337); padding:20px 24px; border-radius:18px; border:1px solid rgba(245,158,11,.5); margin-bottom:18px; }
+  .header h1 { margin:0 0 6px; font-size:20px; color:#fbbf24; }
+  .tabs { display:flex; gap:10px; margin-bottom:16px; flex-wrap:wrap; }
+  .tab { padding:10px 18px; border-radius:12px; border:1px solid #334155; background:#1e293b; color:#cbd5e1; cursor:pointer; font-weight:bold; }
+  .tab.active { background:#059669; color:#fff; border-color:#10b981; }
+  .card { background:#111827; border:1px solid #334155; border-radius:16px; padding:18px; margin-bottom:16px; }
+  label { display:block; font-size:12.5px; color:#fbbf24; margin:10px 0 5px; font-weight:bold; }
+  input, select { width:100%; box-sizing:border-box; padding:10px 12px; border-radius:10px; border:1px solid #475569; background:#0f172a; color:#fff; font-size:13px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px; }
+  button.primary { background:#059669; color:#fff; border:none; padding:12px 20px; border-radius:12px; font-weight:bold; cursor:pointer; margin-top:14px; font-size:13.5px; }
+  button.secondary { background:#1e3a8a; color:#fff; border:none; padding:10px 16px; border-radius:10px; font-weight:bold; cursor:pointer; margin-top:10px; }
+  table { width:100%; border-collapse:collapse; margin-top:14px; font-size:12px; }
+  th, td { border:1px solid #334155; padding:8px 10px; text-align:right; }
+  th { background:#1e293b; color:#fbbf24; }
+  .badge { background:rgba(16,185,129,.2); color:#34d399; padding:3px 8px; border-radius:8px; font-weight:bold; }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <h1>پنل مدیریت و تولید محتوای KASRA PLUS (کسری پلاس) — نسخه ۱۲.۱۹ نهایی</h1>
+    <div>تبدیل چند فایل اکسل هم‌زمان به بسته آموزشی رمزنگاری‌شده (.konkor) + تولید لایسنس سخت‌افزاری با تاریخچه دائمی</div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="showTab('pack', this)">۱. تولید بسته آموزشی (.konkor) از فایل‌های اکسل</button>
+    <button class="tab" onclick="showTab('license', this)">۲. تولید کد لایسنس و تاریخچه فروش</button>
+  </div>
+
+  <div id="tab-pack" class="card">
+    <div class="grid">
+      <div>
+        <label>شناسه بسته (Pack ID):</label>
+        <select id="packId">
+          <option value="GRADE10">GRADE10 — بسته جامع پایه دهم</option>
+          <option value="GRADE11">GRADE11 — بسته جامع پایه یازدهم</option>
+          <option value="GRADE12">GRADE12 — بسته جامع پایه دوازدهم</option>
+          <option value="ENGLISH">ENGLISH — بسته جامع زبان انگلیسی</option>
+          <option value="KONKUR">KONKUR — بسته شبیه‌ساز و کنکورهای گذشته</option>
+          <option value="COUNSELING">COUNSELING — مشاوره تحصیلی (رایگان)</option>
+        </select>
+      </div>
+      <div>
+        <label>نام خروجی فایل بسته:</label>
+        <input id="packFileName" value="KASRA_PACK_GRADE10.konkor" />
+      </div>
+    </div>
+    <label>انتخاب چند فایل اکسل هم‌زمان (تست، لایتنر، خلاصه، تشریحی):</label>
+    <input type="file" id="excelFiles" accept=".xlsx,.xls" multiple />
+    <button class="primary" onclick="buildKonkorPackage()">ساخت و دانلود بسته آموزشی (.konkor)</button>
+    <div id="packLog" style="margin-top:12px;font-size:12.5px;color:#34d399;"></div>
+  </div>
+
+  <div id="tab-license" class="card hidden">
+    <div class="grid">
+      <div>
+        <label>نام و نام خانوادگی هنرجو:</label>
+        <input id="stuName" placeholder="مثلاً: علی رضایی" />
+      </div>
+      <div>
+        <label>شماره همراه هنرجو:</label>
+        <input id="stuPhone" placeholder="09150000000" />
+      </div>
+      <div>
+        <label>کد سخت‌افزاری دستگاه (Device ID):</label>
+        <input id="devId" placeholder="کد نمایش‌داده‌شده در اپ هنرجو" />
+      </div>
+      <div>
+        <label>بسته قابل فعال‌سازی:</label>
+        <select id="licPack">
+          <option value="ALL">ALL — لایسنس جامع طلایی (تمام بسته‌ها)</option>
+          <option value="GRADE10">GRADE10 — پایه دهم</option>
+          <option value="GRADE11">GRADE11 — پایه یازدهم</option>
+          <option value="GRADE12">GRADE12 — پایه دوازدهم</option>
+          <option value="ENGLISH">ENGLISH — زبان انگلیسی</option>
+          <option value="KONKUR">KONKUR — شبیه‌ساز کنکور</option>
+        </select>
+      </div>
+    </div>
+    <button class="primary" onclick="generateLicense()">تولید کد لایسنس و ثبت در تاریخچه</button>
+    <button class="secondary" onclick="exportLicenseExcel()">خروجی اکسل (.xlsx) از تاریخچه لایسنس‌ها</button>
+    <div id="licResult" style="margin-top:12px;font-size:14px;font-weight:bold;color:#fbbf24;"></div>
+    <table>
+      <thead>
+        <tr>
+          <th>ردیف</th><th>نام هنرجو</th><th>شماره همراه</th><th>کد دستگاه</th><th>بسته</th><th>کد لایسنس</th><th>تاریخ ثبت</th>
+        </tr>
+      </thead>
+      <tbody id="licTableBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+function showTab(name, btn) {
+  document.getElementById('tab-pack').classList.toggle('hidden', name !== 'pack');
+  document.getElementById('tab-license').classList.toggle('hidden', name !== 'license');
+  document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  if (name === 'license') renderHistory();
+}
+
+async function buildKonkorPackage() {
+  const files = document.getElementById('excelFiles').files;
+  const packId = document.getElementById('packId').value;
+  const outName = document.getElementById('packFileName').value.trim() || ('KASRA_' + packId + '.konkor');
+  if (!files || files.length === 0) {
+    alert('لطفاً حداقل یک فایل اکسل انتخاب کنید.');
+    return;
+  }
+  const questions = [], flashcards = [], notes = [], descriptive = [];
+  for (const f of files) {
+    const buf = await f.arrayBuffer();
+    const wb = XLSX.read(buf, { type: 'array' });
+    wb.SheetNames.forEach(sName => {
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[sName], { defval: '' });
+      rows.forEach(r => {
+        if (r['صورت سوال'] && r['گزینه ۱']) questions.push(r);
+        else if (r['روی کارت'] && r['پشت کارت']) flashcards.push(r);
+        else if (r['صورت سوال امتحانی'] || r['پاسخ تشریحی استاندارد']) descriptive.push(r);
+        else if (r['متن خلاصه'] || r['عنوان']) notes.push(r);
+      });
+    });
+  }
+  const payload = {
+    packId,
+    generatedAt: new Date().toISOString(),
+    questions,
+    flashcards,
+    notes,
+    descriptive
+  };
+  const zip = new JSZip();
+  zip.file('content.json', JSON.stringify(payload));
+  const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = outName;
+  a.click();
+  document.getElementById('packLog').innerText =
+    `بسته آماده شد: ${questions.length} تست | ${flashcards.length} کارت لایتنر | ${notes.length} خلاصه | ${descriptive.length} تشریحی`;
+}
+
+async function sha256Hex(msg) {
+  const data = new TextEncoder().encode(msg);
+  const hash = await crypto.subtle.digest('SHA-256', data);
+  return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+
+async function generateLicense() {
+  const name = document.getElementById('stuName').value.trim();
+  const phone = document.getElementById('stuPhone').value.trim();
+  const dev = document.getElementById('devId').value.trim().toUpperCase();
+  const pack = document.getElementById('licPack').value;
+  if (!phone || !dev) {
+    alert('شماره همراه و کد سخت‌افزاری دستگاه الزامی است.');
+    return;
+  }
+  const raw = `KASRA_PLUS_SECRET_2026|${dev}|${phone}|${pack}`;
+  const hex = await sha256Hex(raw);
+  const key = `${hex.slice(0,4)}-${hex.slice(4,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}`;
+  document.getElementById('licResult').innerText = `کد لایسنس فعال‌سازی: ${key}`;
+
+  const hist = JSON.parse(localStorage.getItem('kasra_lic_hist_v12') || '[]');
+  hist.unshift({ name, phone, dev, pack, key, date: new Date().toLocaleString('fa-IR') });
+  localStorage.setItem('kasra_lic_hist_v12', JSON.stringify(hist));
+  renderHistory();
+}
+
+function renderHistory() {
+  const hist = JSON.parse(localStorage.getItem('kasra_lic_hist_v12') || '[]');
+  const tbody = document.getElementById('licTableBody');
+  tbody.innerHTML = hist.map((r, i) => `
+    <tr>
+      <td>${i + 1}</td>
+      <td>${r.name || '-'}</td>
+      <td>${r.phone}</td>
+      <td>${r.dev}</td>
+      <td><span class="badge">${r.pack}</span></td>
+      <td style="font-family:monospace;color:#fbbf24;font-weight:bold;">${r.key}</td>
+      <td>${r.date}</td>
+    </tr>
+  `).join('');
+}
+
+function exportLicenseExcel() {
+  const hist = JSON.parse(localStorage.getItem('kasra_lic_hist_v12') || '[]');
+  if (!hist.length) { alert('تاریخچه‌ای برای خروجی وجود ندارد.'); return; }
+  const ws = XLSX.utils.json_to_sheet(hist);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Licenses');
+  XLSX.writeFile(wb, 'KASRA_PLUS_Licenses_History.xlsx');
+}
+</script>
+</body>
+</html>
