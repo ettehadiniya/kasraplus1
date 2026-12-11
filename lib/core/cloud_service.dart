@@ -37,7 +37,7 @@ class CloudService {
 
   /// آدرس پشتیبان فایل manifest برای اعلان نسخه جدید و محتوای آنلاین
   static const String defaultManifestUrl =
-      'https://raw.githubusercontent.com/ettehadiniya/konkor-v12-app/main/cloud_manifest.json';
+      'https://raw.githubusercontent.com/ettehadiniya/kasraplus1/main/cloud_manifest.json';
 
   static const String _prefSyncedContentVer = 'kasra_synced_content_version_v12';
   static const String _prefCloudTips = 'kasra_cloud_golden_tips_v12';
