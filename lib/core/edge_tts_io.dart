@@ -168,3 +168,17 @@ Future<String?> writeTempMp3(Uint8List bytes, String fileName) async {
     return null;
   }
 }
+
+Future<String?> findOfflineAudioPath(List<String> candidateNames) async {
+  try {
+    final cacheDir = await getTemporaryDirectory();
+    final mediaDir = '${cacheDir.path}${Platform.pathSeparator}konkor_secure_media';
+    for (final name in candidateNames) {
+      final f = File('$mediaDir${Platform.pathSeparator}$name');
+      if (await f.exists() && await f.length() > 100) {
+        return f.path;
+      }
+    }
+  } catch (_) {}
+  return null;
+}
