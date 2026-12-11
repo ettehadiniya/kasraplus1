@@ -390,12 +390,13 @@ class _NotesModuleState extends State<NotesModule> {
                                                 itemId: ttsKey,
                                                 text: speechText,
                                                 lang: 'fa',
+                                                noteCode: note.code,
                                               );
                                               if (!ok && context.mounted) {
                                                 ScaffoldMessenger.of(context).showSnackBar(
                                                   const SnackBar(
-                                                    content: Text("خوانش صوتی فارسی نیازمند دسترسی اینترنت است."),
-                                                    duration: Duration(milliseconds: 1600),
+                                                    content: Text("فایل صوتی آفلاین این خلاصه هنوز بارگذاری نشده است (بسته صوتی .konkor را از دکمه + وارد کنید)."),
+                                                    duration: Duration(milliseconds: 2400),
                                                   ),
                                                 );
                                               }
