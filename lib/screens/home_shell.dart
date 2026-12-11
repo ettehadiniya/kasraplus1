@@ -27,6 +27,7 @@ import 'past_konkur_screen.dart';
 import 'quiz_module.dart';
 import 'smart_assistant_screen.dart';
 import 'unlock_package_dialog.dart';
+import 'user_guide_screen.dart';
 import 'wrong_answers_screen.dart';
 import 'ebbinghaus_review_screen.dart';
 import 'weekly_planner_screen.dart';
@@ -925,6 +926,18 @@ class _HomeShellState extends State<HomeShell> with SingleTickerProviderStateMix
               onTap: () {
                 Navigator.pop(context);
                 _openUnlockModal('GRADE10');
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.menu_book_rounded, color: Color(0xFF38BDF8)),
+              title: const Text("راهنمای استفاده از نرم‌افزار", style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
+              subtitle: const Text("آموزش بخش‌های مختلف اپلیکیشن", style: TextStyle(fontSize: 11.5)),
+              onTap: () {
+                Navigator.pop(context);
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const UserGuideScreen()),
+                );
               },
             ),
             ListTile(
