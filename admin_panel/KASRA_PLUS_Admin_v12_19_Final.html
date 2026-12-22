@@ -43,18 +43,16 @@
     <div class="grid">
       <div>
         <label>شناسه بسته (Pack ID):</label>
-        <select id="packId">
-          <option value="GRADE10">GRADE10 — بسته جامع پایه دهم</option>
-          <option value="GRADE11">GRADE11 — بسته جامع پایه یازدهم</option>
-          <option value="GRADE12">GRADE12 — بسته جامع پایه دوازدهم</option>
-          <option value="ENGLISH">ENGLISH — بسته جامع زبان انگلیسی</option>
-          <option value="KONKUR">KONKUR — بسته شبیه‌ساز و کنکورهای گذشته</option>
-          <option value="COUNSELING">COUNSELING — مشاوره تحصیلی (رایگان)</option>
+        <select id="packId" onchange="syncPackFileName()">
+          <option value="pack_10">pack_10 — بسته دروس تخصصی پایه دهم</option>
+          <option value="pack_11">pack_11 — بسته دروس تخصصی پایه یازدهم</option>
+          <option value="pack_12">pack_12 — بسته دروس تخصصی پایه دوازدهم</option>
+          <option value="pack_gold">pack_gold — بسته جامع طلایی</option>
         </select>
       </div>
       <div>
         <label>نام خروجی فایل بسته:</label>
-        <input id="packFileName" value="KASRA_PACK_GRADE10.konkor" />
+        <input id="packFileName" value="KASRA_PACK_10.konkor" />
       </div>
     </div>
     <label>انتخاب چند فایل اکسل هم‌زمان (تست، لایتنر، خلاصه، تشریحی):</label>
@@ -80,12 +78,10 @@
       <div>
         <label>بسته قابل فعال‌سازی:</label>
         <select id="licPack">
-          <option value="ALL">ALL — لایسنس جامع طلایی (تمام بسته‌ها)</option>
-          <option value="GRADE10">GRADE10 — پایه دهم</option>
-          <option value="GRADE11">GRADE11 — پایه یازدهم</option>
-          <option value="GRADE12">GRADE12 — پایه دوازدهم</option>
-          <option value="ENGLISH">ENGLISH — زبان انگلیسی</option>
-          <option value="KONKUR">KONKUR — شبیه‌ساز کنکور</option>
+          <option value="pack_10">pack_10 — بسته دروس تخصصی پایه دهم</option>
+          <option value="pack_11">pack_11 — بسته دروس تخصصی پایه یازدهم</option>
+          <option value="pack_12">pack_12 — بسته دروس تخصصی پایه دوازدهم</option>
+          <option value="pack_gold">pack_gold — بسته جامع طلایی</option>
         </select>
       </div>
     </div>
@@ -104,6 +100,18 @@
 </div>
 
 <script>
+const PACK_LABELS = {
+  pack_10: 'بسته دروس تخصصی پایه دهم',
+  pack_11: 'بسته دروس تخصصی پایه یازدهم',
+  pack_12: 'بسته دروس تخصصی پایه دوازدهم',
+  pack_gold: 'بسته جامع طلایی'
+};
+
+function syncPackFileName() {
+  const packId = document.getElementById('packId').value;
+  document.getElementById('packFileName').value = `KASRA_${packId.toUpperCase()}.konkor`;
+}
+
 function showTab(name, btn) {
   document.getElementById('tab-pack').classList.toggle('hidden', name !== 'pack');
   document.getElementById('tab-license').classList.toggle('hidden', name !== 'license');
@@ -115,7 +123,7 @@ function showTab(name, btn) {
 async function buildKonkorPackage() {
   const files = document.getElementById('excelFiles').files;
   const packId = document.getElementById('packId').value;
-  const outName = document.getElementById('packFileName').value.trim() || ('KASRA_' + packId + '.konkor');
+  const outName = document.getElementById('packFileName').value.trim() || (`KASRA_${packId.toUpperCase()}.konkor`);
   if (!files || files.length === 0) {
     alert('لطفاً حداقل یک فایل اکسل انتخاب کنید.');
     return;
@@ -136,6 +144,7 @@ async function buildKonkorPackage() {
   }
   const payload = {
     packId,
+    packTitle: PACK_LABELS[packId] || packId,
     generatedAt: new Date().toISOString(),
     questions,
     flashcards,
@@ -150,7 +159,7 @@ async function buildKonkorPackage() {
   a.download = outName;
   a.click();
   document.getElementById('packLog').innerText =
-    `بسته آماده شد: ${questions.length} تست | ${flashcards.length} کارت لایتنر | ${notes.length} خلاصه | ${descriptive.length} تشریحی`;
+    `بسته (${payload.packTitle}) آماده شد: ${questions.length} تست | ${flashcards.length} کارت لایتنر | ${notes.length} خلاصه | ${descriptive.length} تشریحی`;
 }
 
 async function sha256Hex(msg) {
@@ -174,7 +183,7 @@ async function generateLicense() {
   document.getElementById('licResult').innerText = `کد لایسنس فعال‌سازی: ${key}`;
 
   const hist = JSON.parse(localStorage.getItem('kasra_lic_hist_v12') || '[]');
-  hist.unshift({ name, phone, dev, pack, key, date: new Date().toLocaleString('fa-IR') });
+  hist.unshift({ name, phone, dev, pack, packTitle: PACK_LABELS[pack] || pack, key, date: new Date().toLocaleString('fa-IR') });
   localStorage.setItem('kasra_lic_hist_v12', JSON.stringify(hist));
   renderHistory();
 }
@@ -188,7 +197,7 @@ function renderHistory() {
       <td>${r.name || '-'}</td>
       <td>${r.phone}</td>
       <td>${r.dev}</td>
-      <td><span class="badge">${r.pack}</span></td>
+      <td><span class="badge">${r.packTitle || r.pack}</span></td>
       <td style="font-family:monospace;color:#fbbf24;font-weight:bold;">${r.key}</td>
       <td>${r.date}</td>
     </tr>
