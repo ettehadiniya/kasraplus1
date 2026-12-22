@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'curriculum_data.dart';
 
+typedef ProfileMap = Map<String, String>;
+
 class SecurityService {
   static const String _licenseSaltKey = "Kasra_Sport_Academy_License_Salt_2026";
   static const List<String> allPackIds = ['pack_10', 'pack_11', 'pack_12', 'pack_gold'];
@@ -115,7 +117,7 @@ class SecurityService {
     return unlocked.contains('pack_gold') || unlocked.contains(norm);
   }
 
-  static Future> getStudentProfile() async {
+  static Future<ProfileMap> getStudentProfile() async {
     final prefs = await SharedPreferences.getInstance();
     final deviceId = await getHardwareDeviceId();
     return {
