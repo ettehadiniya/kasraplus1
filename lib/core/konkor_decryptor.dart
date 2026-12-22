@@ -6,6 +6,7 @@ import 'package:encrypt/encrypt.dart' as enc;
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'curriculum_data.dart';
 import 'security_service.dart';
 
 class PackageLockedException implements Exception {
@@ -51,7 +52,7 @@ class KonkorDecryptor {
     return encrypter.decrypt(enc.Encrypted(cipherBytes), iv: iv);
   }
 
-  static Future<Map<String, dynamic>?> loadSavedMergedDatabase() async {
+  static Future?> loadSavedMergedDatabase() async {
     final prefs = await SharedPreferences.getInstance();
     final savedJson = prefs.getString('merged_konkor_db_json');
     if (savedJson != null) {
@@ -60,7 +61,7 @@ class KonkorDecryptor {
     return null;
   }
 
-  static Future<Map<String, dynamic>> importSecuredKonkorPackage({
+  static Future> importSecuredKonkorPackage({
     String? externalKonkorPath,
     Uint8List? externalKonkorBytes,
   }) async {
@@ -74,20 +75,22 @@ class KonkorDecryptor {
 
     final archive = ZipDecoder().decodeBytes(zipBytes);
     final manifestFile = archive.findFile('manifest.json');
-    String packId = 'GRADE12';
+    String rawPackId = 'pack_12';
     String packTitle = 'بسته آموزشی';
 
     if (manifestFile != null) {
       final mJson = json.decode(utf8.decode(manifestFile.content as List<int>)) as Map<String, dynamic>;
-      packId = (mJson['packId']?.toString() ?? 'GRADE12').toUpperCase();
-      packTitle = mJson['packTitle']?.toString() ?? packId;
+      rawPackId = (mJson['packId']?.toString() ?? 'pack_12').trim();
+      packTitle = mJson['packTitle']?.toString() ?? rawPackId;
     }
 
-    // بسته‌های مشاوره تحصیلی (COUNSELING) و بسته صوتی مجزا (AUDIO) بدون قفل اضافه باز می‌شوند
-    if (packId != 'COUNSELING' && packId != 'AUDIO') {
-      final isUnlocked = await SecurityService.isPackUnlocked(packId);
+    final normPackId = CurriculumData.normalizePackId(rawPackId);
+
+    // بسته‌های مشاوره تحصیلی (COUNSELING) و صوتی (AUDIO) بدون قفل باز می‌شوند
+    if (normPackId != 'COUNSELING' && rawPackId.toUpperCase() != 'AUDIO') {
+      final isUnlocked = await SecurityService.isPackUnlocked(normPackId);
       if (!isUnlocked) {
-        throw PackageLockedException(packId, packTitle);
+        throw PackageLockedException(normPackId, packTitle);
       }
     }
 
@@ -97,7 +100,7 @@ class KonkorDecryptor {
     }
 
     final encryptedContent = utf8.decode(dbFile.content as List<int>);
-    final packSecret = "${_masterPassword}_$packId";
+    final packSecret = "${_masterPassword}_${normPackId.toUpperCase()}";
     String decryptedJsonString;
     try {
       decryptedJsonString = decryptCryptoJsString(encryptedContent, packSecret);
@@ -149,10 +152,9 @@ class KonkorDecryptor {
     return finalDb;
   }
 
-  /// ادغام امن محتوای آنلاین (مطالب عمومی، مشاوره و پادکست‌های ابری) بدون تغییر در پیشرفت هنرجو
-  static Future<Map<String, dynamic>> mergeCloudPayload({
-    List<Map<String, dynamic>> cloudNotes = const [],
-    List<Map<String, dynamic>> cloudAudios = const [],
+  static Future> mergeCloudPayload({
+    List> cloudNotes = const [],
+    List> cloudAudios = const [],
   }) async {
     final prefs = await SharedPreferences.getInstance();
     Map<String, dynamic> oldDb = {};
