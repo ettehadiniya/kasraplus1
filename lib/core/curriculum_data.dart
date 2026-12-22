@@ -18,7 +18,7 @@ class ModuleSpec {
 
 class CourseInfo {
   final String id;
-  final String packId; // 'GRADE10' | 'GRADE11' | 'GRADE12' | 'ENGLISH' | 'KONKUR' | 'COUNSELING'
+  final String packId; // 'pack_10' | 'pack_11' | 'pack_12' | 'pack_gold' | 'COUNSELING'
   final String title;
   final String grade;
   final IconData icon;
@@ -45,15 +45,22 @@ class CourseInfo {
 }
 
 class CurriculumData {
-  // ۵ بسته جامع دارای قفل سخت‌افزاری + بسته مشاوره تحصیلی رایگان
+  // ۴ بسته اصلی دارای قفل سخت‌افزاری + مشاوره رایگان
   static const Map<String, String> packTitles = {
-    'GRADE10': 'بسته جامع دروس پایه دهم',
-    'GRADE11': 'بسته جامع دروس پایه یازدهم',
-    'GRADE12': 'بسته جامع دروس پایه دوازدهم',
-    'ENGLISH': 'بسته جامع زبان انگلیسی (عمومی و تخصصی)',
-    'KONKUR': 'بسته جامع شبیه‌ساز کنکور و ۱۰ سال گذشته',
-    'GENERAL': 'بسته دروس عمومی کنکور (ادبیات، عربی، دین و زندگی)',
-    'ALL': 'لایسنس جامع طلایی (تمام بسته‌ها)',
+    'pack_10': 'بسته دروس تخصصی پایه دهم',
+    'pack_11': 'بسته دروس تخصصی پایه یازدهم',
+    'pack_12': 'بسته دروس تخصصی پایه دوازدهم',
+    'pack_gold': 'بسته جامع طلایی',
+    'COUNSELING': 'مشاوره تحصیلی و برنامه‌ریزی (رایگان)',
+  };
+
+  // بخش‌های رایگان هدیه که با فعال‌سازی هر یک از ۴ بسته اصلی باز می‌شوند
+  static const Set<String> freeBonusCourseIds = {
+    'academic_counseling', // مشاوره تحصیلی
+    'eng_general',         // زبان عمومی
+    'eng_specialized',     // زبان تخصصی
+    'past_konkur',         // آزمون‌های شبیه‌ساز کنکور
+    'g10_basic_tech',      // دانش فنی پایه دهم
   };
 
   // ۶ دکمه در چیدمان دقیق دو ردیف سه‌تایی (۳×۲)
@@ -96,10 +103,10 @@ class CurriculumData {
   ];
 
   static const List<CourseInfo> courses = [
-    // ================= پایه دهم (GRADE10) =================
+    // ================= پایه دهم (pack_10) =================
     CourseInfo(
       id: 'g10_physical',
-      packId: 'GRADE10',
+      packId: 'pack_10',
       title: 'پرورش مهارت‌های جسمانی، حرکتی',
       grade: 'پایه دهم',
       icon: Icons.directions_run_rounded,
@@ -116,7 +123,7 @@ class CurriculumData {
     ),
     CourseInfo(
       id: 'g10_agility',
-      packId: 'GRADE10',
+      packId: 'pack_10',
       title: 'توسعه مهارت‌های چابکی - ذهنی',
       grade: 'پایه دهم',
       icon: Icons.psychology_rounded,
@@ -126,7 +133,7 @@ class CurriculumData {
     ),
     CourseInfo(
       id: 'g10_basic_tech',
-      packId: 'GRADE10',
+      packId: 'pack_10',
       title: 'دانش فنی پایه',
       grade: 'پایه دهم',
       icon: Icons.architecture_rounded,
@@ -141,10 +148,10 @@ class CurriculumData {
       ],
     ),
 
-    // ================= پایه یازدهم (GRADE11) =================
+    // ================= پایه یازدهم (pack_11) =================
     CourseInfo(
       id: 'g11_ball',
-      packId: 'GRADE11',
+      packId: 'pack_11',
       title: 'توسعه مهارت‌های حرکتی با توپ',
       grade: 'پایه یازدهم',
       icon: Icons.sports_basketball_rounded,
@@ -160,7 +167,7 @@ class CurriculumData {
     ),
     CourseInfo(
       id: 'g11_combat',
-      packId: 'GRADE11',
+      packId: 'pack_11',
       title: 'توسعه مهارت‌های رزمی، هدفی',
       grade: 'پایه یازدهم',
       icon: Icons.sports_martial_arts_rounded,
@@ -175,10 +182,10 @@ class CurriculumData {
       ],
     ),
 
-    // ================= پایه دوازدهم (GRADE12) =================
+    // ================= پایه دوازدهم (pack_12) =================
     CourseInfo(
       id: 'g12_tech',
-      packId: 'GRADE12',
+      packId: 'pack_12',
       title: 'دانش فنی تخصصی تربیت بدنی',
       grade: 'پایه دوازدهم',
       icon: Icons.menu_book_rounded,
@@ -194,7 +201,7 @@ class CurriculumData {
     ),
     CourseInfo(
       id: 'g12_health',
-      packId: 'GRADE12',
+      packId: 'pack_12',
       title: 'توسعه سلامت و سبک زندگی با ورزش',
       grade: 'پایه دوازدهم',
       icon: Icons.favorite_rounded,
@@ -210,7 +217,7 @@ class CurriculumData {
     ),
     CourseInfo(
       id: 'g12_corrective',
-      packId: 'GRADE12',
+      packId: 'pack_12',
       title: 'عملیات تکمیلی - اصلاحی ورزش‌ها',
       grade: 'پایه دوازدهم',
       icon: Icons.accessibility_new_rounded,
@@ -225,10 +232,10 @@ class CurriculumData {
       ],
     ),
 
-    // ================= زبان عمومی و زبان تخصصی (ENGLISH) =================
+    // ================= زبان عمومی و زبان تخصصی (pack_gold — رایگان همراه بسته‌ها) =================
     CourseInfo(
       id: 'eng_general',
-      packId: 'ENGLISH',
+      packId: 'pack_gold',
       title: 'زبان عمومی',
       grade: 'زبان انگلیسی',
       icon: Icons.translate_rounded,
@@ -241,7 +248,7 @@ class CurriculumData {
     ),
     CourseInfo(
       id: 'eng_specialized',
-      packId: 'ENGLISH',
+      packId: 'pack_gold',
       title: 'زبان تخصصی',
       grade: 'زبان انگلیسی',
       icon: Icons.menu_book_rounded,
@@ -253,10 +260,10 @@ class CurriculumData {
       isEnglish: true,
     ),
 
-    // ================= شبیه‌ساز کنکور (KONKUR) =================
+    // ================= شبیه‌ساز کنکور (pack_gold — رایگان همراه بسته‌ها) =================
     CourseInfo(
       id: 'past_konkur',
-      packId: 'KONKUR',
+      packId: 'pack_gold',
       title: 'شبیه‌ساز کنکور و ۱۰ سال گذشته',
       grade: 'شبیه‌ساز کنکور',
       icon: Icons.history_edu_rounded,
@@ -269,7 +276,7 @@ class CurriculumData {
     // ================= دروس غیرفنی (۴ زیرمجموعه — به زودی) =================
     CourseInfo(
       id: 'non_technical_courses',
-      packId: 'GENERAL',
+      packId: 'pack_gold',
       title: 'دروس غیرفنی',
       grade: 'همه دروس',
       icon: Icons.rule_folder_rounded,
@@ -286,7 +293,7 @@ class CurriculumData {
     // ================= دروس پایه (۵ زیرمجموعه — به زودی) =================
     CourseInfo(
       id: 'foundational_courses',
-      packId: 'GENERAL',
+      packId: 'pack_gold',
       title: 'دروس پایه',
       grade: 'همه دروس',
       icon: Icons.calculate_rounded,
@@ -316,6 +323,52 @@ class CurriculumData {
       isCounseling: true,
     ),
   ];
+
+  static String normalizePackId(String rawPackId) {
+    final key = rawPackId.trim();
+    switch (key.toUpperCase()) {
+      case 'PACK_10':
+      case 'GRADE10':
+        return 'pack_10';
+      case 'PACK_11':
+      case 'GRADE11':
+        return 'pack_11';
+      case 'PACK_12':
+      case 'GRADE12':
+        return 'pack_12';
+      case 'PACK_GOLD':
+      case 'ALL':
+      case 'ENGLISH':
+      case 'KONKUR':
+      case 'GENERAL':
+        return 'pack_gold';
+      case 'COUNSELING':
+        return 'COUNSELING';
+      default:
+        return key;
+    }
+  }
+
+  static bool isCourseFreeBonus(String courseId) {
+    return freeBonusCourseIds.contains(courseId);
+  }
+
+  static bool isCourseUnlocked({
+    required CourseInfo course,
+    required Set<String> activePackIds,
+  }) {
+    if (course.isCounseling || isCourseFreeBonus(course.id)) {
+      return true;
+    }
+
+    final normalizedActive = activePackIds.map(normalizePackId).toSet();
+    if (normalizedActive.contains('pack_gold')) {
+      return true;
+    }
+
+    final targetPack = normalizePackId(course.packId);
+    return normalizedActive.contains(targetPack);
+  }
 
   static String normalizeFa(String input) {
     return input
