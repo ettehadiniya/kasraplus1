@@ -3,10 +3,11 @@ import 'package:crypto/crypto.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'curriculum_data.dart';
 
 class SecurityService {
   static const String _licenseSaltKey = "Kasra_Sport_Academy_License_Salt_2026";
-  static const List<String> allPackIds = ['GRADE10', 'GRADE11', 'GRADE12', 'ENGLISH', 'KONKUR', 'GENERAL'];
+  static const List<String> allPackIds = ['pack_10', 'pack_11', 'pack_12', 'pack_gold'];
 
   static Future<String> getHardwareDeviceId() async {
     final deviceInfo = DeviceInfoPlugin();
@@ -39,14 +40,14 @@ class SecurityService {
   static String computeExpectedPackLicense(String deviceId, String phone, String packId) {
     final cleanDevId = deviceId.trim().toUpperCase();
     final cleanPhone = phone.trim();
-    final cleanPack = packId.trim().toUpperCase();
-    final payload = utf8.encode("$cleanDevId:$cleanPhone:$cleanPack");
+    final normPack = CurriculumData.normalizePackId(packId).toUpperCase();
+    final payload = utf8.encode("$cleanDevId:$cleanPhone:$normPack");
     final key = utf8.encode(_licenseSaltKey);
 
     final hmacSha256 = Hmac(sha256, key);
     final digest = hmacSha256.convert(payload).toString().toUpperCase();
 
-    return "KSR-$cleanPack-${digest.substring(0, 4)}-${digest.substring(4, 8)}-${digest.substring(8, 12)}";
+    return "KSR-$normPack-${digest.substring(0, 4)}-${digest.substring(4, 8)}-${digest.substring(8, 12)}";
   }
 
   static Future<bool> verifyAndUnlockPackage({
@@ -57,24 +58,26 @@ class SecurityService {
   }) async {
     final deviceId = await getHardwareDeviceId();
     final entered = enteredLicenseKey.trim().toUpperCase();
-    final expectedForPack = computeExpectedPackLicense(deviceId, studentPhone, targetPackId);
-    final expectedForAll = computeExpectedPackLicense(deviceId, studentPhone, 'ALL');
+    final normTarget = CurriculumData.normalizePackId(targetPackId);
 
-    bool matchedAll = (entered == expectedForAll);
-    bool matchedSingle = (entered == expectedForPack);
+    final expectedForPack = computeExpectedPackLicense(deviceId, studentPhone, normTarget);
+    final expectedForGold = computeExpectedPackLicense(deviceId, studentPhone, 'pack_gold');
 
-    if (matchedAll || matchedSingle) {
+    final bool matchedGold = (entered == expectedForGold);
+    final bool matchedSingle = (entered == expectedForPack);
+
+    if (matchedGold || matchedSingle) {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('kasra_student_name', studentName.trim());
       await prefs.setString('kasra_student_phone', studentPhone.trim());
 
-      if (matchedAll) {
-        await prefs.setString('kasra_pack_key_ALL', expectedForAll);
+      if (matchedGold) {
+        await prefs.setString('kasra_pack_key_pack_gold', expectedForGold);
         for (final pid in allPackIds) {
-          await prefs.setString('kasra_pack_key_$pid', expectedForAll);
+          await prefs.setString('kasra_pack_key_$pid', expectedForGold);
         }
       } else {
-        await prefs.setString('kasra_pack_key_$targetPackId', expectedForPack);
+        await prefs.setString('kasra_pack_key_$normTarget', expectedForPack);
       }
       return true;
     }
@@ -87,8 +90,10 @@ class SecurityService {
     if (phone.isEmpty) return {};
 
     final deviceId = await getHardwareDeviceId();
-    final expectedAll = computeExpectedPackLicense(deviceId, phone, 'ALL');
-    if (prefs.getString('kasra_pack_key_ALL') == expectedAll) {
+    final expectedGold = computeExpectedPackLicense(deviceId, phone, 'pack_gold');
+
+    if (prefs.getString('kasra_pack_key_pack_gold') == expectedGold ||
+        prefs.getString('kasra_pack_key_ALL') == expectedGold) {
       return allPackIds.toSet();
     }
 
@@ -96,7 +101,7 @@ class SecurityService {
     for (final pid in allPackIds) {
       final savedKey = prefs.getString('kasra_pack_key_$pid') ?? '';
       final expected = computeExpectedPackLicense(deviceId, phone, pid);
-      if (savedKey == expected || savedKey == expectedAll) {
+      if (savedKey == expected || savedKey == expectedGold) {
         unlocked.add(pid);
       }
     }
@@ -104,11 +109,13 @@ class SecurityService {
   }
 
   static Future<bool> isPackUnlocked(String packId) async {
+    final norm = CurriculumData.normalizePackId(packId);
+    if (norm == 'COUNSELING') return true;
     final unlocked = await getUnlockedPackages();
-    return unlocked.contains(packId.toUpperCase());
+    return unlocked.contains('pack_gold') || unlocked.contains(norm);
   }
 
-  static Future<Map<String, String>> getStudentProfile() async {
+  static Future> getStudentProfile() async {
     final prefs = await SharedPreferences.getInstance();
     final deviceId = await getHardwareDeviceId();
     return {
