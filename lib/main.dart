@@ -7,6 +7,9 @@ import 'screens/home_shell.dart';
 /// قالب‌های ظاهری: 'navy' (سرمه‌ای کلاسیک) | 'emerald' (تیره زمردی) | 'pearl' (روشن مرواریدی)
 final ValueNotifier<String> appThemeIdNotifier = ValueNotifier('navy');
 
+/// اگر در pubspec.yaml نام فونت دیگری ثبت شده، این مقدار را همان‌طور تغییر دهید.
+const String kasraFontFamily = 'Vazirmatn';
+
 Future<void> setAppThemeId(String themeId) async {
   appThemeIdNotifier.value = themeId;
   final prefs = await SharedPreferences.getInstance();
@@ -17,6 +20,7 @@ ThemeData buildKasraTheme(String themeId) {
   if (themeId == 'pearl') {
     return ThemeData(
       useMaterial3: true,
+      fontFamily: kasraFontFamily,
       brightness: Brightness.light,
       scaffoldBackgroundColor: const Color(0xFFF3F6FA),
       cardTheme: const CardThemeData(
@@ -46,6 +50,7 @@ ThemeData buildKasraTheme(String themeId) {
   if (themeId == 'emerald') {
     return ThemeData(
       useMaterial3: true,
+      fontFamily: kasraFontFamily,
       brightness: Brightness.dark,
       scaffoldBackgroundColor: const Color(0xFF071715),
       cardTheme: const CardThemeData(
@@ -75,6 +80,7 @@ ThemeData buildKasraTheme(String themeId) {
   // پیش‌فرض: سرمه‌ای کلاسیک (سرمه‌ای عمیق + زرشکی + طلایی)
   return ThemeData(
     useMaterial3: true,
+    fontFamily: kasraFontFamily,
     brightness: Brightness.dark,
     scaffoldBackgroundColor: const Color(0xFF0B1120),
     cardTheme: const CardThemeData(
