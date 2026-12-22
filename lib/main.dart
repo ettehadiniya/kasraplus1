@@ -7,9 +7,6 @@ import 'screens/home_shell.dart';
 /// قالب‌های ظاهری: 'navy' (سرمه‌ای کلاسیک) | 'emerald' (تیره زمردی) | 'pearl' (روشن مرواریدی)
 final ValueNotifier<String> appThemeIdNotifier = ValueNotifier('navy');
 
-/// اگر در pubspec.yaml نام فونت دیگری ثبت شده، این مقدار را همان‌طور تغییر دهید.
-const String kasraFontFamily = 'Vazirmatn';
-
 Future<void> setAppThemeId(String themeId) async {
   appThemeIdNotifier.value = themeId;
   final prefs = await SharedPreferences.getInstance();
@@ -18,9 +15,8 @@ Future<void> setAppThemeId(String themeId) async {
 
 ThemeData buildKasraTheme(String themeId) {
   if (themeId == 'pearl') {
-    return ThemeData(
+    final base = ThemeData(
       useMaterial3: true,
-      fontFamily: kasraFontFamily,
       brightness: Brightness.light,
       scaffoldBackgroundColor: const Color(0xFFF3F6FA),
       cardTheme: const CardThemeData(
@@ -45,12 +41,17 @@ ThemeData buildKasraTheme(String themeId) {
         indicatorColor: const Color(0xFF881337).withOpacity(0.15),
       ),
     );
+    return base.copyWith(
+      textTheme: base.textTheme.apply(
+        bodyColor: const Color(0xFF0F172A),
+        displayColor: const Color(0xFF0F172A),
+      ),
+    );
   }
 
   if (themeId == 'emerald') {
-    return ThemeData(
+    final base = ThemeData(
       useMaterial3: true,
-      fontFamily: kasraFontFamily,
       brightness: Brightness.dark,
       scaffoldBackgroundColor: const Color(0xFF071715),
       cardTheme: const CardThemeData(
@@ -75,12 +76,17 @@ ThemeData buildKasraTheme(String themeId) {
         indicatorColor: const Color(0xFF10B981).withOpacity(0.28),
       ),
     );
+    return base.copyWith(
+      textTheme: base.textTheme.apply(
+        bodyColor: const Color(0xFFF1F5F9),
+        displayColor: const Color(0xFFF1F5F9),
+      ),
+    );
   }
 
   // پیش‌فرض: سرمه‌ای کلاسیک (سرمه‌ای عمیق + زرشکی + طلایی)
-  return ThemeData(
+  final base = ThemeData(
     useMaterial3: true,
-    fontFamily: kasraFontFamily,
     brightness: Brightness.dark,
     scaffoldBackgroundColor: const Color(0xFF0B1120),
     cardTheme: const CardThemeData(
@@ -103,6 +109,12 @@ ThemeData buildKasraTheme(String themeId) {
       backgroundColor: const Color(0xFF0F172A),
       surfaceTintColor: Colors.transparent,
       indicatorColor: const Color(0xFF881337).withOpacity(0.35),
+    ),
+  );
+  return base.copyWith(
+    textTheme: base.textTheme.apply(
+      bodyColor: const Color(0xFFF8FAFC),
+      displayColor: const Color(0xFFF8FAFC),
     ),
   );
 }
