@@ -1,3 +1,4 @@
+```dart
 import 'dart:convert';
 import 'dart:io';
 import 'package:archive/archive.dart';
@@ -8,6 +9,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'curriculum_data.dart';
 import 'security_service.dart';
+
+typedef JsonMap = Map<String, dynamic>;
 
 class PackageLockedException implements Exception {
   final String packId;
@@ -52,16 +55,16 @@ class KonkorDecryptor {
     return encrypter.decrypt(enc.Encrypted(cipherBytes), iv: iv);
   }
 
-  static Future?> loadSavedMergedDatabase() async {
+  static Future<JsonMap?> loadSavedMergedDatabase() async {
     final prefs = await SharedPreferences.getInstance();
     final savedJson = prefs.getString('merged_konkor_db_json');
     if (savedJson != null) {
-      return json.decode(savedJson) as Map<String, dynamic>;
+      return json.decode(savedJson) as JsonMap;
     }
     return null;
   }
 
-  static Future> importSecuredKonkorPackage({
+  static Future<JsonMap> importSecuredKonkorPackage({
     String? externalKonkorPath,
     Uint8List? externalKonkorBytes,
   }) async {
@@ -79,14 +82,13 @@ class KonkorDecryptor {
     String packTitle = 'بسته آموزشی';
 
     if (manifestFile != null) {
-      final mJson = json.decode(utf8.decode(manifestFile.content as List<int>)) as Map<String, dynamic>;
+      final mJson = json.decode(utf8.decode(manifestFile.content as List<int>)) as JsonMap;
       rawPackId = (mJson['packId']?.toString() ?? 'pack_12').trim();
       packTitle = mJson['packTitle']?.toString() ?? rawPackId;
     }
 
     final normPackId = CurriculumData.normalizePackId(rawPackId);
 
-    // بسته‌های مشاوره تحصیلی (COUNSELING) و صوتی (AUDIO) بدون قفل باز می‌شوند
     if (normPackId != 'COUNSELING' && rawPackId.toUpperCase() != 'AUDIO') {
       final isUnlocked = await SecurityService.isPackUnlocked(normPackId);
       if (!isUnlocked) {
@@ -108,13 +110,13 @@ class KonkorDecryptor {
       decryptedJsonString = decryptCryptoJsString(encryptedContent, _masterPassword);
     }
 
-    final Map<String, dynamic> incomingDb = json.decode(decryptedJsonString);
+    final JsonMap incomingDb = json.decode(decryptedJsonString);
     final prefs = await SharedPreferences.getInstance();
 
-    Map<String, dynamic> finalDb = incomingDb;
+    JsonMap finalDb = incomingDb;
     final prevJson = prefs.getString('merged_konkor_db_json');
     if (prevJson != null) {
-      final Map<String, dynamic> oldDb = json.decode(prevJson);
+      final JsonMap oldDb = json.decode(prevJson);
       finalDb = _mergeDatabases(oldDb, incomingDb);
     }
 
@@ -152,15 +154,15 @@ class KonkorDecryptor {
     return finalDb;
   }
 
-  static Future> mergeCloudPayload({
-    List> cloudNotes = const [],
-    List> cloudAudios = const [],
+  static Future<JsonMap> mergeCloudPayload({
+    List<JsonMap> cloudNotes = const [],
+    List<JsonMap> cloudAudios = const [],
   }) async {
     final prefs = await SharedPreferences.getInstance();
-    Map<String, dynamic> oldDb = {};
+    JsonMap oldDb = {};
     final prevJson = prefs.getString('merged_konkor_db_json');
     if (prevJson != null) {
-      oldDb = json.decode(prevJson) as Map<String, dynamic>;
+      oldDb = json.decode(prevJson) as JsonMap;
     }
     final incoming = <String, dynamic>{
       'meta': oldDb['meta'] ?? {'version': 'cloud'},
@@ -175,9 +177,9 @@ class KonkorDecryptor {
     return merged;
   }
 
-  static Map<String, dynamic> _mergeDatabases(Map<String, dynamic> oldDb, Map<String, dynamic> newDb) {
+  static JsonMap _mergeDatabases(JsonMap oldDb, JsonMap newDb) {
     List<dynamic> mergeList(List<dynamic> oldList, List<dynamic> newList, String idKey) {
-      final Map<String, dynamic> map = {};
+      final JsonMap map = {};
       for (final item in oldList) {
         final id = item[idKey]?.toString() ?? item.hashCode.toString();
         map[id] = item;
