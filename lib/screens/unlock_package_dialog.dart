@@ -10,7 +10,12 @@ Future<bool> showUnlockPackageDialog(
   required String initialPackId,
   required Map<String, String> studentProfile,
 }) async {
-  String selectedPack = CurriculumData.packTitles.containsKey(initialPackId) ? initialPackId : 'GRADE10';
+  final purchasablePacks = Map<String, String>.fromEntries(
+    CurriculumData.packTitles.entries.where((e) => e.key != 'COUNSELING'),
+  );
+  final normInitial = CurriculumData.normalizePackId(initialPackId);
+  String selectedPack = purchasablePacks.containsKey(normInitial) ? normInitial : 'pack_10';
+
   final nameCtrl = TextEditingController(
     text: studentProfile['name'] == 'هنرجوی مهمان' ? '' : (studentProfile['name'] ?? ''),
   );
@@ -28,7 +33,7 @@ Future<bool> showUnlockPackageDialog(
       );
       return;
     }
-    final packTitle = CurriculumData.packTitles[selectedPack] ?? selectedPack;
+    final packTitle = purchasablePacks[selectedPack] ?? selectedPack;
     final smsBody =
         "درخواست فعال‌سازی KASRA PLUS (کسری پلاس)\n"
         "نام: $name\n"
@@ -125,7 +130,7 @@ Future<bool> showUnlockPackageDialog(
                 value: selectedPack,
                 isExpanded: true,
                 decoration: const InputDecoration(labelText: "۱. انتخاب بسته مورد نظر", border: OutlineInputBorder()),
-                items: CurriculumData.packTitles.entries
+                items: purchasablePacks.entries
                     .map((e) => DropdownMenuItem(value: e.key, child: Text(e.value, style: const TextStyle(fontSize: 12.5))))
                     .toList(),
                 onChanged: (v) {
